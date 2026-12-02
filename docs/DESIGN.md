@@ -103,13 +103,16 @@ OS 专属代码全部 platform-tagged,业务层通过接口解耦:
 - **限制**:Go `plugin` 包不支持 Windows,无运行时动态加载;第三方插件需外部进程模型(未实现)
 
 ### 4.3 opencode-go 实现(首个厂商)
-- 无独立 JSON API。数据经 SSR 内嵌在控制台页面 HTML,带 `$R[NN]=` 混淆:
-  - `/workspace/{ws}/go` → `rollingUsage/weeklyUsage/monthlyUsage`(用量窗口)
-  - `/workspace/{ws}/usage` → `usage.list`(逐请求记录:inputTokens/outputTokens/reasoningTokens/cacheReadTokens/cost)
-- 请求头:`Cookie: auth=<cookie>`,`User-Agent` 自报。HTTP 20s 超时
-- 正则:`reWindows`(三窗口)、`reRecord`(请求明细)、`reAuthPage`(登录态失效检测)
-- 成本换算:`cost` 字段单位 1e-8 USD(`cost/1e8 = $`)
-- 缓存命中率 = ΣcacheRead / (ΣcacheRead + Σinput)
+- 控制台 2026-11 改版为 SPA,SSR 页面里已无数据(旧正则方案失效)。改为调用 Console JSON API:
+  - `GET /console/api/go/status` → `access.meters.{fiveHour,week,month}` = `{startsAt,resetsAt,limitMicroCents,usedMicroCents}`(用量窗口)
+  - `GET /console/api/usage/summary?range=24h&includeLegacyKeys=true` → `totalRequests/totalInputTokens/totalOutputTokens/totalCacheReadTokens/totalCostMicroCents`(明细)
+  - `GET /console/api/orgs` → `[{id,name,blocked}]`(workspace 留空时自动取第一个非 blocked)
+- 请求头:`Cookie: __Host-console_session=<token>` + `x-org-id: wrk_...` + `Accept: application/json`。HTTP 20s 超时
+- `cookieHeader()` 归一化:含 `=` 视为完整 cookie 串;`Fe26.` 开头(旧 `auth=` 串)补 `auth=`;裸 token 补 `__Host-console_session=`
+- 数字字段可能是 JSON 字符串(`"usedMicroCents":"52847276"`),用 `flexInt64` 统一接收;`limit=0 && used>0` 视为无限额度(Percent=-1)
+- 错误映射:401/403 → 登录已过期(更新 Cookie);400 `org_required` → 检查 Workspace ID
+- 成本换算:microCents 单位 1e-8 USD(`microCents/1e8 = $`)
+- 缓存命中率 = cacheRead / (input + cacheRead)
 
 ### 4.4 internal/scheduler
 - 简单 ticker,防重入:`Start/Stop/SetInterval/RunNow`;单次手动 tick 超时 60s
@@ -136,7 +139,7 @@ OS 专属代码全部 platform-tagged,业务层通过接口解耦:
 ### 4.8 配置教程(help 字段)
 - 无快捷登录(曾用 CDP 拉起浏览器抓 cookie,依赖 Edge/Chrome + 复制用户配置,太重,已废弃)
 - 每张厂商卡片内置「获取配置信息教程」:ProviderField kind=help,Label 为多行步骤文案,前端渲染为可折叠 `<details>` 提示框(`white-space: pre-wrap`)
-- 教程指导用户:DevTools → Network → 从请求 Cookie 头复制 `auth=` 值;从控制台 URL 提取 `wrk_` workspace
+- 教程指导用户:DevTools → Network → 从请求 Cookie 头复制 `__Host-console_session=` 的值(旧版 `auth=` 亦可);从控制台 URL 或 `/console/api/orgs` 响应里取 `wrk_` workspace(留空自动获取)
 - 凭据由用户手动复制填写,应用不接触浏览器
 
 ## 5. 数据流
@@ -236,8 +239,8 @@ go vet ./... && go test ./...
 
 ## 11. 已知限制
 - 默认数据目录(AppData)不可写时应用启动会失败——依赖 `AQUOTA_CONFIG_DIR` 迁移(见 AGENTS.md 坑 1)
-- opencode cookie 为会话凭据,过期需重抓(控制台 DevTools → Network → Copy as cURL)
-- `usage.list` 仅解析首页 ~50 条,非全量历史
+- opencode cookie(`__Host-console_session`)为会话凭据,过期需重抓(控制台 DevTools → Network → 任一 `/console/api/*` 请求的 Cookie 头)
+- `usage/summary` 固定 `range=24h`,明细为近 24 小时聚合,非全量历史
 - 告警仅支持窗口维度(5h/周/月),无成本维度
 - Wails v3 alpha:API 可能随版本变动;已锁定版本号
 

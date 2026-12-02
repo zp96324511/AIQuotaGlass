@@ -10,7 +10,7 @@
 internal/providers/
 ├── provider.go        # 接口 + 注册表 + 类型定义（不要改）
 ├── quota_util.go      # 通用解析工具（windowFromLimitRemaining 等）
-├── opencode-go.go     # 示例：SSR HTML 正则解析（cookie + workspace）
+├── opencode-go.go     # 示例：Web 控制台内部 JSON API（cookie + x-org-id）
 ├── zhipu.go           # 示例：API Key 查询（最简单，推荐先读）
 ├── kimi.go / minimax.go
 ├── sensenova.go       # 示例：账号密码 OAuth 登录（PKCE + JWE，自动续期）
@@ -299,11 +299,14 @@ ElectronHub 的 DevPass 面板数据只走「cookie 换 JWT + 鉴权 WebSocket�
 3. 设置面板：「+ 添加账号」→ 类型下拉出现新厂商 → 表单按 schema 渲染 → 填凭据保存
 4. 主窗口出现新卡片且进度正常；阈值触发时告警按 `providerID/windowKey` 去重
 
-## 8. 从 HTML 页面解析（OpenCode Go 模式）
+## 8. 从 Web 控制台 JSON API 解析（OpenCode Go 模式）
 
-厂商没有 JSON API、数据内嵌在页面 HTML 时，参考 `opencode-go.go`：
+厂商没有公开 API、但自己的前端 SPA 会调用内部 JSON 接口时，参考 `opencode-go.go`：
 
-- `net/http` GET 控制台页面（20s 超时），请求头带 `Cookie: auth=<cookie>` 和自报 User-Agent
-- 正则提取 SSR 数据（注意 `$R[NN]=` 混淆串，先 `strings.NewReplacer` 解混淆或写精确的正则）
-- 登录态失效检测：响应里出现登录页特征（如 `<title>OpenAuth</title>`）→ 报「登录态已失效，请重新获取 cookie」
-- 教程（help 字段）引导用户从 DevTools → Network → Copy as cURL 复制 cookie
+- 先在浏览器 DevTools → Network 里找到页面自己发的 XHR/fetch，抄下路径、必备请求头（如 `x-org-id`）与认证 Cookie
+- `net/http` 直接打这些接口（20s 超时），带 `Cookie: __Host-console_session=<token>` + `Accept: application/json`
+- 认证 Cookie 归一化：`cookieHeader()` 允许用户粘整串 `k=v`、旧前缀 token 或裸 token
+- 数字字段常以字符串形式返回（`"usedMicroCents":"52847276"`）→ 用 `flexInt64` 同时兼容 string/number
+- 登录态失效检测：HTTP 401/403 或 `{"_tag":"Unauthorized"}` → 报「登录已过期, 请更新 Cookie」；400 `org_required` → 提示检查 Workspace ID
+- workspace 可留空：先 `GET /console/api/orgs` 取第一个非 blocked 的 `wrk_` id，再用 `x-org-id` 头带上
+- 教程（help 字段）引导用户从 DevTools → Network → 任一 API 请求的 Cookie 头复制 `__Host-console_session=` 的值

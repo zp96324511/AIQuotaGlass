@@ -1,6 +1,8 @@
 .task
 bin
 *.exe
+# Windows 资源文件(图标/清单/版本信息),由 `wails3 generate syso` 生成
+*.syso
 .omo/
 frontend/dist
 frontend/bindings

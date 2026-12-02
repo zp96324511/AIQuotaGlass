@@ -40,7 +40,7 @@
 
 | 类型 | 查询方式 |
 |---|---|
-| OpenCode Go | 会话 Cookie + Workspace（SSR 页面解析） |
+| OpenCode Go | 会话 Cookie `__Host-console_session` + Workspace（Console JSON API） |
 | 智谱 GLM | API Key（Coding Plan 用量接口） |
 | Kimi For Coding | API Key |
 | MiniMax | API Key |
