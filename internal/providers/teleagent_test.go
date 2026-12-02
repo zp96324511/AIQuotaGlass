@@ -102,14 +102,22 @@ func TestTeleagentAggregateMultiGroupAndExpired(t *testing.T) {
 
 func TestTeleagentWindows(t *testing.T) {
 	now := time.Date(2026, 12, 2, 10, 0, 0, 0, time.Local)
-	// With pool totals the window is a real quota window.
+	// With pool totals the window is a real quota window: Percent keeps the
+	// real consumption ratio, Used carries the AVAILABLE points (the label is
+	// "可用积分") and Unit marks points so the tooltip never shows "$".
 	ws := teleagentWindows(5000, 10000, now)
 	if len(ws) != 1 {
 		t.Fatalf("windows = %+v", ws)
 	}
 	w := ws[0]
-	if w.Key != "balance" || w.Label != "可用积分" || w.Percent != 50 || w.Used != 5000 || w.Total != 10000 || w.ResetInSec != -1 || w.Status != "ok" {
-		t.Fatalf("window = %+v, want balance/50/5000/10000", w)
+	if w.Key != "balance" || w.Label != "可用积分" || w.Percent != 50 || w.Used != 5000 || w.Total != 10000 || w.Unit != "积分" || w.ResetInSec != -1 || w.Status != "ok" {
+		t.Fatalf("window = %+v, want balance/50/remaining 5000/total 10000/unit 积分", w)
+	}
+	// The tooltip value must be the remaining points, not the spent ones: with
+	// 9100 pooled and 548.66 spent it shows 8551.34 remaining at 6.03%.
+	w = teleagentWindows(8551.34, 9100, now)[0]
+	if math.Abs(w.Used-8551.34) > 1e-6 || math.Abs(w.Percent-6.02923) > 1e-4 {
+		t.Fatalf("tooltip window = %+v, want remaining 8551.34 at ~6.03%%", w)
 	}
 	// Without pool totals it falls back to the 10000-point reference.
 	ws = teleagentWindows(9170.89, 0, now)

@@ -326,13 +326,30 @@ func teleagentParseTime(s string) (time.Time, bool) {
 }
 
 // teleagentWindows builds the single "balance" window. With a positive pool
-// total the window is a real quota window (Used=total-balance, Total=total,
-// ResetInSec hidden — pools expire rather than reset). Without pool totals
-// it falls back to the 10000-point display reference so a zero-balance
-// account still reads as depleted.
+// total the window keeps the real consumption ratio (Percent=used/total) but
+// carries the AVAILABLE points in Used, matching the "可用积分" label — the
+// frontend renders balance windows with `Used: <fmtBalance(Used, Unit)>`, so
+// parking the used amount there would show the spent points as if they were
+// remaining. Total stays the real pool total and Unit marks points so the
+// tooltip does not fall through to the "$" currency branch. ResetInSec is
+// hidden because pools expire rather than reset. Without pool totals it falls
+// back to the 10000-point display reference so a zero-balance account still
+// reads as depleted.
 func teleagentWindows(available, total float64, now time.Time) []WindowStatus {
-	if w, ok := windowFromLimitRemaining(total, available, nil, "balance", "可用积分", now); ok {
-		return []WindowStatus{w}
+	if total > 0 {
+		used := total - available
+		if used < 0 {
+			used = 0
+		}
+		percent := used / total * 100
+		if percent > 100 {
+			percent = 100
+		}
+		return []WindowStatus{{
+			Key: "balance", Label: "可用积分", Percent: percent,
+			Used: available, Total: total, Unit: "积分",
+			ResetInSec: -1, Status: "ok",
+		}}
 	}
 	return []WindowStatus{balanceWindowRef(available, "积分", "可用积分", teleagentPointsRef)}
 }
