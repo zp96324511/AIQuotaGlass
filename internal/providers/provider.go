@@ -34,6 +34,10 @@ type UsageDetail struct {
 	// widget renders them instead of the generic Cost line.
 	TodayCost  float64 `json:"todayCost,omitempty"`  // USD spent today
 	PeriodCost float64 `json:"periodCost,omitempty"` // USD spent over the recent period (~30d)
+	// TodayPoints is today's consumed points for point-based products
+	// (商汤小浣熊). Display-only: the balance window's percent already rises
+	// with consumption, so it does not join the activity-sort metrics.
+	TodayPoints float64 `json:"todayPoints,omitempty"` // points spent today
 	// GroupName/RateMultiplier/PeakActive describe the billing group of a
 	// relay-panel key (Sub2API). RateMultiplier is the effective multiplier
 	// including the peak-rate window when one is active.

@@ -61,14 +61,16 @@ func TestUnknownProviderErrorMessage(t *testing.T) {
 // documented provider contract.
 func TestTypesExposeWindowKeys(t *testing.T) {
 	want := map[string][]string{
-		"opencode-go": {"5h", "weekly", "monthly"},
-		"zhipu":       {"5h", "weekly"},
-		"kimi":        {"5h", "weekly"},
-		"minimax":     {"5h", "weekly"},
-		"new-api":     {"total"},
-		"sub2api":     {"total"},
-		"sensenova":   {"5h"},
-		"electronhub": {"5h", "weekly"},
+		"opencode-go":   {"5h", "weekly", "monthly"},
+		"zhipu":         {"5h", "weekly"},
+		"kimi":          {"5h", "weekly"},
+		"minimax":       {"5h", "weekly"},
+		"new-api":       {"total"},
+		"sub2api":       {"total"},
+		"sensenova":     {"5h"},
+		"electronhub":   {"5h", "weekly"},
+		"xiaohuanxiong": {"balance"},
+		"teleagent":     {"balance"},
 	}
 	got := map[string][]string{}
 	for _, pt := range Types() {

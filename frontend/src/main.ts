@@ -24,6 +24,7 @@ interface UsageDetail {
     cacheHit: number;
     todayCost?: number;
     periodCost?: number;
+    todayPoints?: number;
     groupName?: string;
     rateMultiplier?: number;
     peakActive?: boolean;
@@ -161,9 +162,10 @@ function fmtTokens(v: number): string {
     return String(Math.round(v));
 }
 
-// fmtBalance renders a remaining balance with its currency (¥ for CNY, $
-// otherwise, e.g. USD).
+// fmtBalance renders a remaining balance with its unit (¥ for CNY, $
+// otherwise, e.g. USD; point products like 小浣熊 carry unit "积分").
 function fmtBalance(v: number, unit?: string): string {
+    if (unit === "积分") return `${fmtQuota(v)} 积分`;
     return `${unit === "CNY" ? "¥" : "$"}${fmtQuota(v)}`;
 }
 
@@ -282,9 +284,10 @@ function cardHTML(r: ProviderResult): string {
     }).join("");
 
     const d = r.detail;
-    const detail = d && (d.requests > 0 || (d.weeklyRequests ?? 0) > 0 || (d.todayCost ?? 0) > 0 || (d.periodCost ?? 0) > 0)
+    const detail = d && (d.requests > 0 || (d.weeklyRequests ?? 0) > 0 || (d.todayCost ?? 0) > 0 || (d.periodCost ?? 0) > 0 || (d.todayPoints ?? 0) > 0)
         ? (() => {
             const parts: string[] = [];
+            if (d.todayPoints) parts.push(`今日消耗 ${fmtQuota(d.todayPoints)} 积分`);
             if (d.todayCost) parts.push(`今日 $${d.todayCost.toFixed(1)}`);
             if (d.periodCost) parts.push(`近30天 $${d.periodCost.toFixed(1)}`);
             // Relay panels report spend figures instead of a request count;
@@ -727,6 +730,7 @@ const WINDOW_LABELS: Record<string, string> = {
 // meaning (electronhub maps "5h" to a daily counter, not a rolling 5h).
 const TYPE_WINDOW_LABELS: Record<string, Record<string, string>> = {
     "electronhub": { "5h": "当日" },
+    "xiaohuanxiong": { "balance": "积分" },
 };
 function thresholdLabel(k: string, type = ""): string {
     return TYPE_WINDOW_LABELS[type]?.[k] ?? WINDOW_LABELS[k] ?? k;

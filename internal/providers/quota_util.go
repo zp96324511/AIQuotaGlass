@@ -110,7 +110,15 @@ func windowFromLimitRemaining(limitV, remainV, resetV any, key, label string, no
 // 100% consumed (depleted), linear in between. Total stays 0 (no real quota
 // limit) and the currency is carried in Unit for the UI tooltip.
 func balanceWindow(remaining float64, unit, label string) WindowStatus {
-	pct := 100 - remaining
+	return balanceWindowRef(remaining, unit, label, 100)
+}
+
+// balanceWindowRef is balanceWindow with an explicit reference scale: ref
+// units remaining reads as full (0% consumed), 0 as depleted (100%).
+// Point-based products use a larger ref than currencies — e.g. 小浣熊 maps
+// against 10000 积分 (roughly its monthly quota scale).
+func balanceWindowRef(remaining float64, unit, label string, ref float64) WindowStatus {
+	pct := 100 - remaining/ref*100
 	if pct < 0 {
 		pct = 0
 	}
